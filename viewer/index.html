@@ -1,30 +1,69 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<meta charset="utf-8"/>
-<title>Slide Viewer</title>
+  <meta charset="UTF-8" />
+  <title>Pathology Slide Viewer</title>
 
-<script src="https://openseadragon.github.io/openseadragon/openseadragon.min.js"></script>
+  <!-- OpenSeadragon CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/openseadragon/4.1.0/openseadragon.min.js"></script>
 
-<style>
-    body { margin:0; background:black; }
-    #viewer { width:100vw; height:100vh; }
-</style>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+    #viewer {
+      width: 100vw;
+      height: 100vh;
+    }
+  </style>
 </head>
 <body>
 
 <div id="viewer"></div>
 
 <script>
-const url = new URL(window.location.href);
-const slide = url.searchParams.get("id");   // << Read ID from URL
+  // Extract slide ID from URL → ?id=<UUID>
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get("id");
 
-OpenSeadragon({
-    id: "viewer",
-    prefixUrl: "https://openseadragon.github.io/openseadragon/images/",
-    tileSources: `/slides/${slide}/slide.dzi`,
-    showNavigator:true
-});
+  if (!id) {
+    document.body.innerHTML = "<h1>❗ No Slide ID Provided<br>Use ?id=YOUR_SLIDE_ID</h1>";
+  } else {
+
+    // 🔥 Correct absolute path to DZI shown by Cloud Run
+    const dzi = `https://pathology-viewer-808579264040.us-central1.run.app/slides/${id}/slide.dzi`;
+
+    OpenSeadragon({
+      id: "viewer",
+      prefixUrl: "https://cdnjs.cloudflare.com/ajax/libs/openseadragon/4.1.0/images/",
+      
+      tileSources: {
+        url: dzi,
+        tileFormat: "jpg",     // 📌 Your tiles are JPEG → REQUIRED
+        crossOriginPolicy: "Anonymous"
+      },
+
+      // UI Controls
+      showNavigator: true,
+      showFullPageControl: true,
+      showHomeControl: true,
+      showZoomControl: true,
+
+      // High-resolution microscopy zoom
+      maxZoomPixelRatio: 5.0,
+      visibilityRatio: 1.0,
+      constrainDuringPan: true,
+      animationTime: 1.2,
+      zoomPerScroll: 1.4
+    });
+  }
 </script>
 
 </body>

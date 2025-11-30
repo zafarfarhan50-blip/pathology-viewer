@@ -1,23 +1,33 @@
-import zipfile, os, subprocess
+import os
+import pyvips
 
-SLIDE_ROOT = "slides/"
 
-def process_file(file_path, slide_id):
-    slide_folder = os.path.join(SLIDE_ROOT, slide_id)
-    os.makedirs(slide_folder, exist_ok=True)
+def process_file(input_path: str, slide_id: str) -> str:
+    """
+    Convert a .vsi (or other WSI) into a DeepZoom image using libvips / pyvips.
 
-    # If .zip → extract
-    if file_path.endswith(".zip"):
-        with zipfile.ZipFile(file_path, 'r') as z:
-            z.extractall(slide_folder)
-        # Find .vsi file inside ZIP
-        for f in os.listdir(slide_folder):
-            if f.endswith(".vsi"):
-                file_path = os.path.join(slide_folder, f)
-                break
+    Returns a web path like: /slides/<slide_id>/slide.dzi
+    """
+    out_dir = os.path.join("slides", slide_id)
+    os.makedirs(out_dir, exist_ok=True)
 
-    # Convert VSI → DeepZoom using VIPS
-    output = os.path.join(slide_folder, 'slide')
-    subprocess.run(["vips", "dzsave", file_path, output, "--suffix=.jpg", "--tile-size=512"])
+    # Load the full-resolution slide – libvips uses OpenSlide under the hood
+    image = pyvips.Image.new_from_file(
+        input_path,
+        page=0,
+        access="sequential",
+    )
 
+    # Generate DeepZoom tiles.
+    # depth='one' still gives you full-res; OpenSeadragon will allow extra zoom.
+    image.dzsave(
+        os.path.join(out_dir, "slide"),
+        suffix=".jpeg",
+        tile_size=256,
+        overlap=1,
+        depth="one",      # full-res pyramid; 'many' would generate more levels but not more magnification
+        container="fs",
+    )
+
+    # Web path used by the viewer (served via StaticFiles at /slides)
     return f"/slides/{slide_id}/slide.dzi"
